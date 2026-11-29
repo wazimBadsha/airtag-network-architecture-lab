@@ -1,0 +1,11 @@
+flowchart TD
+  A["AirTag / BLE beacon (conceptual)"] -->|"Bluetooth advertisement"| B["Nearby participating Apple device"]
+  B --> C["Observer location estimate"]
+  C --> D["Protected location report"]
+  D --> E["Find My relay services"]
+  E --> F["Owner Apple device"]
+  F --> G["Find My app"]
+  H["Ultra Wideband"] -. "nearby precision" .-> F
+  I["NFC"] -. "Lost Mode interaction" .-> G
+  classDef conceptual fill:#f4f4f5,stroke:#71717a,color:#18181b
+  class A,H,I conceptual
