@@ -1,7 +1,12 @@
-node_modules/
-coverage/
 .env
-.env.*
-!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+data/
+observer/devices.json
+*-owner-key.json
 .DS_Store
-*.log
