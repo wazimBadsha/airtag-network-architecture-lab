@@ -9,7 +9,7 @@ Run locally:
     pytest
     node --check web/app.js
 
-GitHub Actions installs pinned dependencies, compiles the Python modules, runs the API/encryption tests, checks dashboard JavaScript syntax, builds the runtime Docker image, starts the container with temporary credentials and a named data volume, and smoke-tests the health endpoint, dashboard route, and writable database directory.
+GitHub Actions installs pinned dependencies, compiles the Python modules, runs the API/encryption tests plus a real loopback HTTP integration test using the repository's observer client, checks dashboard JavaScript syntax, builds the runtime Docker image, starts the container with temporary credentials and a named data volume, and smoke-tests the health endpoint, dashboard route, and writable database directory.
 
 ## Covered behavior
 
@@ -21,6 +21,9 @@ GitHub Actions installs pinned dependencies, compiles the Python modules, runs t
 - Rejection of observations older than the freshness window.
 - Duplicate report UUID rejection.
 - Invalid observer coordinates, accuracy values, public keys, and unknown devices.
+- A real HTTP observer-to-owner flow using synthetic coordinates and the repository's observer client.
+- Encrypted envelope confidentiality at both the HTTP response and SQLite storage layers.
+- SQLite report persistence after recreating the Flask application.
 - Health endpoint and dashboard route startup.
 - Container process can write to the mounted data directory.
 
