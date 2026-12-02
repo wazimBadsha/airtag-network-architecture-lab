@@ -13,7 +13,7 @@ Beacon Lab is a runnable, independent reference implementation for learning how 
 - Owner dashboard: imports the owner's private key in the browser, decrypts reports locally, displays a map, and shows observed/received timestamps and accuracy.
 - Synthetic observer: a Python CLI submits an observation with test coordinates.
 - Optional hardware path: ESP32 firmware broadcasts a rotating, lab-specific HMAC identifier; a Python BLE gateway scans it and submits an encrypted observation.
-- Verification: pytest integration tests, Python compilation checks, JavaScript syntax validation, and GitHub Actions CI.
+- Verification: pytest integration tests, Python compilation checks, dashboard JavaScript syntax validation, Docker image build and runtime smoke test in GitHub Actions.
 
 ## Architecture
 
@@ -103,7 +103,7 @@ The configured gateway coordinates are a deliberate stand-in for a location prov
     pytest
     node --check web/app.js
 
-The GitHub Actions workflow runs the same Python tests and syntax checks on pull requests and pushes to main, feat/**, and fix/**.
+GitHub Actions runs the Python tests, browser syntax check, Docker image build, and container runtime smoke test on pull requests and pushes to main, feat/**, and fix/**. It also verifies the container can write to its mounted data directory. Hardware flashing/radio behavior is a manual validation step.
 
 ## API overview
 
