@@ -9,7 +9,7 @@ Run locally:
     pytest
     node --check web/app.js
 
-GitHub Actions installs the pinned Python requirements, runs bytecode compilation and pytest, and checks the browser JavaScript syntax.
+GitHub Actions installs pinned dependencies, compiles the Python modules, runs the API/encryption tests, checks dashboard JavaScript syntax, builds the runtime Docker image, starts the container with temporary credentials and a named data volume, and smoke-tests the health endpoint, dashboard route, and writable database directory.
 
 ## Covered behavior
 
@@ -20,8 +20,9 @@ GitHub Actions installs the pinned Python requirements, runs bytecode compilatio
 - Owner/observer API-token separation.
 - Rejection of observations older than the freshness window.
 - Duplicate report UUID rejection.
-- Invalid coordinates, accuracy values, public keys, and unknown devices.
-- Health endpoint behavior.
+- Invalid observer coordinates, accuracy values, public keys, and unknown devices.
+- Health endpoint and dashboard route startup.
+- Container process can write to the mounted data directory.
 
 ## Manual end-to-end acceptance
 
@@ -41,4 +42,4 @@ GitHub Actions installs the pinned Python requirements, runs bytecode compilatio
 - Multi-user authorization, penetration testing, external TLS configuration, abuse monitoring, and production load.
 - Browser compatibility across every browser/version or availability of third-party map tiles/CDN services.
 
-A passing CI run is evidence for the automated software checks above only; it is not a production-readiness or security certification.
+A passing CI run is evidence for the automated checks above only; it is not a production-readiness or security certification.
