@@ -1,0 +1,1 @@
+"""Beacon Lab automated tests."""

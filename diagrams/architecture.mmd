@@ -1,11 +1,16 @@
 flowchart TD
-  A["AirTag / BLE beacon (conceptual)"] -->|"Bluetooth advertisement"| B["Nearby participating Apple device"]
-  B --> C["Observer location estimate"]
-  C --> D["Protected location report"]
-  D --> E["Find My relay services"]
-  E --> F["Owner Apple device"]
-  F --> G["Find My app"]
-  H["Ultra Wideband"] -. "nearby precision" .-> F
-  I["NFC"] -. "Lost Mode interaction" .-> G
-  classDef conceptual fill:#f4f4f5,stroke:#71717a,color:#18181b
-  class A,H,I conceptual
+  OWNER["Owner browser: RSA key generation + private key"]
+  ESP["ESP32 BLE beacon: custom rotating EID"]
+  SIM["Synthetic observer"]
+  BLE["BLE gateway: Bleak + local secret map"]
+  API["Flask API: owner/observer bearer auth"]
+  DB[("SQLite: encrypted reports")]
+  OWNER -->|"public key enrollment"| API
+  ESP -->|"rotating EID"| BLE
+  SIM --> BLE
+  BLE -->|"fetch public key"| API
+  BLE -->|"AES-GCM report + RSA-OAEP wrapped key"| API
+  API --> DB
+  DB --> API
+  API -->|"encrypted envelope + visible metadata"| OWNER
+  OWNER -->|"decrypt locally"| MAP["Owner map + history"]

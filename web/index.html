@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Beacon Lab — Owner Console</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">B</div>
+    <div><p class="eyebrow">AIRTAG-INSPIRED ENGINEERING LAB</p><h1>Beacon Lab <span>Owner Console</span></h1></div>
+    <div class="scope-pill">Independent demo · Not Apple Find My</div>
+  </header>
+  <main class="layout">
+    <section class="panel setup-panel">
+      <div class="section-heading"><div><p class="eyebrow">01 / ACCESS</p><h2>Connect to your lab</h2></div><span class="status-dot"></span></div>
+      <label for="owner-token">Owner API token</label>
+      <input id="owner-token" type="password" autocomplete="off" placeholder="Paste OWNER_API_TOKEN">
+      <div class="inline-actions"><button id="connect-button" class="button button-primary">Connect</button><button id="refresh-button" class="button button-secondary" disabled>Refresh devices</button></div>
+      <p id="connection-status" class="helper">The token stays in this page's memory and is sent only to this API.</p>
+    </section>
+    <section class="panel setup-panel">
+      <div class="section-heading"><div><p class="eyebrow">02 / ENROLLMENT</p><h2>Add a beacon</h2></div></div>
+      <label for="device-name">Device name</label>
+      <input id="device-name" maxlength="80" placeholder="e.g. Travel backpack">
+      <button id="create-device-button" class="button button-primary" disabled>Generate owner keys & register</button>
+      <p class="helper">A fresh RSA-3072 key pair is generated in your browser. Only the public key is sent to the server.</p>
+      <div id="key-download" class="key-download" hidden></div>
+    </section>
+    <section class="panel devices-panel">
+      <div class="section-heading"><div><p class="eyebrow">03 / DEVICES</p><h2>Your registered beacons</h2></div></div>
+      <div class="device-toolbar">
+        <select id="device-select" disabled><option value="">Connect and load devices</option></select>
+        <label class="button button-secondary file-button">Import owner key<input id="key-file" type="file" accept="application/json,.json" hidden></label>
+      </div>
+      <div id="device-status" class="helper">Private key files are downloaded once during enrollment. Keep them private and backed up.</div>
+    </section>
+    <section class="map-panel">
+      <div class="map-heading"><div><p class="eyebrow">04 / OBSERVATIONS</p><h2>Location history</h2></div><button id="load-reports-button" class="button button-secondary" disabled>Load latest reports</button></div>
+      <div id="map" role="region" aria-label="Observation map"><div class="map-placeholder">Connect, select a device, and load its encrypted observations.</div></div>
+      <div class="map-legend"><span class="legend-dot"></span> Owner-decrypted observation <span class="legend-note">Coordinates are decrypted in this browser.</span></div>
+    </section>
+    <section class="panel history-panel">
+      <div class="section-heading"><div><p class="eyebrow">05 / FRESHNESS</p><h2>Report history</h2></div><span id="report-count" class="count-pill">0 reports</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Observed</th><th>Received</th><th>Accuracy</th><th>Location</th><th>Source</th></tr></thead><tbody id="reports-body"><tr><td colspan="5" class="empty-cell">No reports loaded yet.</td></tr></tbody></table></div>
+      <p class="helper">The relay can see device ID, observation time, accuracy, report size, and network metadata. It cannot read encrypted coordinates without the owner's private key.</p>
+    </section>
+    <footer><span>Beacon Lab · Local-first reference implementation</span><a href="https://github.com/wazimBadSha/airtag-network-architecture-lab">Source code on GitHub</a></footer>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

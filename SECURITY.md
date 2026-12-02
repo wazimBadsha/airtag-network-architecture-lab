@@ -1,7 +1,7 @@
 # Security policy
 
-This repository is an educational simulation, not a production tracking system.
+Beacon Lab is an educational prototype, not a production tracking system. Do not use it to track people or property without informed consent.
 
-Do not publish exploit details involving real people or real-world tracking. Report suspected vulnerabilities privately through GitHub's private vulnerability reporting feature when available, or contact the repository owner through their public GitHub profile.
+Do not include API tokens, private key files, BLE shared secrets, real location data, or personal information in public issues. For a vulnerability report, use GitHub's private vulnerability reporting feature if enabled for this repository, or contact the maintainer through their public GitHub profile.
 
-Do not include secrets, private keys, location data, or personal information in issues or pull requests. Use synthetic data for minimal reproductions. No production security guarantee or service-level support commitment is provided.
+Please include the affected commit, component, impact, and a minimal reproduction using synthetic data. There is no production SLA or guarantee of security support.

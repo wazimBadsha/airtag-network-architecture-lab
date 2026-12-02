@@ -1,82 +1,92 @@
-# An AirTag Has No GPS. So How Does It Find Your Lost Bag?
+# An AirTag Has No GPS. Build the Distributed-System Pieces Behind It
 
-*An engineering tour of Bluetooth discovery, crowdsourced observation, encrypted reports, Ultra Wideband, and the privacy boundaries behind Apple's item finder.*
+*How Bluetooth discovery, crowdsourced observation, encrypted reports, and owner-side decryption fit together — with a runnable developer lab that does not pretend to implement Apple's Find My network.*
 
-Imagine leaving a suitcase at an airport. Later, from another city, you open Find My and see a recent location for the bag. The surprising part is that the AirTag inside it has no GPS receiver, Wi-Fi radio, or cellular modem.
+**By Badhusha K · Senior Software Engineer**  
+**Updated: 3 December 2026**
 
-The interesting technology is not a miniature satellite tracker. It is a distributed system: a low-power Bluetooth beacon, nearby participating Apple devices, an internet relay path, and privacy protections around location reporting.
+Imagine leaving a suitcase at an airport. Later, from another city, you open Find My and see where the suitcase was last detected.
 
-For developers, AirTag is a useful case study in edge computing, opportunistic connectivity, crowdsourced sensing, cryptographic boundaries, and privacy-by-design.
+The surprising part is that the AirTag inside the suitcase does not contain a GPS receiver, Wi-Fi radio, or cellular modem. Apple's published specifications list Bluetooth, Ultra Wideband, and NFC capabilities, not those connectivity systems on the tag itself.
+
+The interesting technology is not a miniature satellite tracker. It is a distributed system: a low-power radio endpoint, nearby participating devices, an internet relay path, and privacy protections around location reporting.
+
+For engineers, AirTag is a useful case study in edge computing, opportunistic connectivity, crowdsourced sensing, cryptographic boundaries, and privacy-by-design.
+
+This article first explains the system Apple documents. Then it introduces a separate, open developer lab that implements a small end-to-end version of the underlying architectural ideas.
 
 ## 1. The tag does not calculate its own global location
 
-Apple's published AirTag specifications list Bluetooth, Ultra Wideband, and NFC capabilities. They do not list GPS, Wi-Fi, or cellular connectivity on the tag itself ([technical specifications](https://support.apple.com/en-us/111847)).
+Apple's AirTag specifications list Bluetooth for proximity finding, Ultra Wideband for Precision Finding on supported devices, and NFC tap for Lost Mode. They do not list GPS, Wi-Fi, or cellular connectivity on the tag itself.
 
-At a high level, the AirTag emits a Bluetooth signal. A participating Apple device that comes within range can detect it. That nearby device has its own location services and internet connection, so it can contribute an observation to the Find My network. The owner can later retrieve the available report through Find My.
+At a high level, an AirTag emits a Bluetooth signal. A participating Apple device that comes within range can detect it. That nearby device already has location services and an internet connection, so it can contribute an approximate location observation to the Find My network. The owner can later retrieve the available report through Find My.
 
-The key distinction:
+The distinction is important:
 
-**The tag does not need to know its global coordinates. A nearby device can contribute the location context.**
+**The AirTag does not need to know its global coordinates. A nearby device contributes the location context.**
 
-It is also inaccurate to say that the finder always uses GPS. A phone's location estimate can combine satellite positioning, Wi-Fi, cellular observations, motion sensors, and other inputs depending on the environment.
+It is also too simplistic to say that the finder always uses GPS. A phone's location estimate can combine satellite positioning with Wi-Fi, cellular observations, motion sensors, and other inputs depending on the environment.
+
+Apple describes this as a crowdsourced network: nearby participating Apple devices can detect Bluetooth signals and relay approximate location information to the owner.
 
 ## 2. Think of it as a distributed observation pipeline
 
 A simplified conceptual flow looks like this:
 
-```text
-AirTag
-  | Bluetooth advertisement
-  v
-Nearby participating Apple device
-  | detects signal
-  | estimates its own location
-  | creates a protected observation
-  v
-Find My network services
-  | relay encrypted report
-  v
-Owner's Apple device
-  | retrieves and displays available location
-  v
-Find My app
-```
+    AirTag
+      |
+      | Bluetooth advertisement
+      v
+    Nearby participating Apple device
+      | detects the signal
+      | estimates its own location
+      | contributes a protected observation
+      v
+    Find My network services
+      | relay the report
+      v
+    Owner's Apple device
+      |
+      v
+    Find My app
 
-This is an architectural explanation, not a protocol trace. Apple does not publish every detail of the proprietary Find My accessory protocol in the consumer documentation.
+This is an architectural view, not a protocol trace. Apple's Find My accessory protocol and deployed implementation details should not be inferred from this diagram.
 
 ### The beacon: advertise, don't upload
 
-The tag's low-power radio makes sense for a small battery-powered accessory. It broadcasts a Bluetooth signal; it does not independently upload coordinates to a cloud endpoint.
+The tag broadcasts a low-power Bluetooth signal. It does not independently send coordinates to a cloud API. That is a useful hardware design choice for a small battery-powered accessory.
 
-Apple describes privacy protections that include frequently changing Bluetooth identifiers. Do not assume an exact identifier rotation interval or broadcast cadence unless a primary technical source explicitly documents it.
+Apple documents frequently changing Bluetooth identifiers as part of its protections against unwanted tracking. The exact details should be taken from the relevant technical specification rather than guessed from a simplified diagram.
 
 ### The observer: become a temporary bridge
 
-A nearby participating device detects the signal and can use its own location estimate. It then relays a report over its internet connection.
+A nearby participating device detects the signal, estimates its own location, and relays an observation using its internet connection.
 
-This is a powerful systems pattern: an endpoint with limited energy and connectivity can reuse infrastructure that is already present in the environment. Airports, stations, shopping centres, and city streets can provide many potential observers.
+This is a powerful distributed-systems decision: a constrained endpoint can reuse infrastructure that is already present in the environment. Airports, railway stations, shopping centres, and city streets may provide many potential observers.
 
-But coverage is opportunistic, not guaranteed. Fewer participating devices mean fewer opportunities for a new observation.
+But coverage is opportunistic, not guaranteed. Fewer participating devices mean fewer opportunities for a recent observation.
 
 ### The relay: move data without needing its plaintext
 
-Apple describes Find My location reporting as anonymous and end-to-end encrypted. Its security documentation explains the cryptographic protections in the Find My ecosystem ([Apple Platform Security](https://support.apple.com/guide/security/find-my-security-sec6cbc80fd0/web)).
+Apple's Platform Security documentation describes Find My as using public-key cryptography and end-to-end encrypted location reporting. Apple says it does not learn the identity of the finder or the owner from the report contents and headers.
 
-A useful general principle for distributed systems is:
+The general engineering principle is:
 
-**Separate routing from plaintext access.** A service may need to move a report without being entitled to read its sensitive contents.
+**Separate routing from plaintext access.** A service may need to move sensitive data without needing permission to read it.
 
-Encryption does not eliminate every metadata risk. Timing, packet size, access patterns, and network-level information can still matter.
+Encryption does not eliminate every metadata risk. Timing, packet size, access patterns, and network-level information still deserve consideration.
 
 ### The owner: display the newest available observation
 
-The owner sees a location report available to the network. This is not necessarily a continuous live stream. If no participating device detects the tag, the visible location may become stale.
+The owner sees a location report available to the network. It is not necessarily a continuous live stream. If no participating device detects the tag, the visible location may become stale.
 
-A well-designed system should make freshness visible. “Last seen at 10:42” is more honest and useful than presenting an old coordinate as if it were current.
+A well-designed tracking product should make freshness visible. “Last seen at 10:42” communicates something very different from a map pin that appears current but is actually old.
 
 ## 3. Bluetooth, Ultra Wideband, and NFC have different jobs
 
-| Technology | Primary role | Engineering mental model |
+These technologies solve different problems.
+
+| Technology | Role | Developer mental model |
 |---|---|---|
 | Bluetooth Low Energy | Discovery and proximity finding | Low-power beacon |
 | Finder device location services | Estimate where the observer is | External location context |
@@ -86,85 +96,179 @@ A well-designed system should make freshness visible. “Last seen at 10:42” i
 
 Bluetooth helps discover the item. UWB helps answer “where is it relative to me?” on supported hardware. NFC supports a deliberate interaction when someone physically finds the item.
 
-Apple's original AirTag announcement described Precision Finding as combining UWB with supported iPhone sensors and AR capabilities ([Apple, 2021](https://www.apple.com/newsroom/2021/04/apple-introduces-airtag/)).
+These are complementary capabilities, not interchangeable radios.
 
 ## 4. What changed with AirTag (2nd generation)?
 
-Apple announced AirTag (2nd generation) on January 26, 2026. Its announcement describes an upgraded Bluetooth chip, a second-generation Ultra Wideband chip, Precision Finding from up to 50% farther away, and a speaker that is 50% louder ([Apple, 2026 announcement](https://www.apple.com/newsroom/2026/01/apple-introduces-new-airtag-with-expanded-range-and-improved-findability/)).
+Apple announced AirTag (2nd generation) on **26 January 2026**.
 
-Be precise with range claims. “Up to 50% farther” is not a universal 60-metre Bluetooth radius. Actual performance depends on device support, orientation, obstructions, interference, and the environment.
+The announcement describes Apple's second-generation Ultra Wideband chip, an upgraded Bluetooth chip, Precision Finding from up to 50% farther away than the previous generation, and a speaker that is 50% louder. Apple says the louder speaker can be heard from up to twice the distance.
 
-Apple also announced Precision Finding support from compatible Apple Watch models with the required software. Check Apple's current [support documentation](https://support.apple.com/) for exact model and OS requirements before publishing compatibility details.
+Be precise with range claims. “Up to 50% farther” is not a universal 60-metre Bluetooth radius. It is Apple's comparative Precision Finding claim, and real-world performance depends on device compatibility, orientation, obstructions, interference, and environment.
 
-Share Item Location is useful for delayed luggage and participating airlines, but it predates AirTag 2. Apple announced this Find My capability in November 2024 ([Apple announcement](https://www.apple.com/newsroom/2024/11/apples-find-my-enables-sharing-location-of-lost-items-with-third-parties/)).
+The second-generation model also supports Precision Finding from compatible Apple Watch models: Apple Watch Series 9 or later and Apple Watch Ultra 2 or later with watchOS 26.2.1 or later. The original AirTag does not support that watch-based Precision Finding feature.
 
-## 5. Privacy is an architectural requirement
+Apple's 2026 technical specifications list 85% recycled plastic in the enclosure, 100% recycled rare earth elements in the magnets, and 100% recycled gold plating and tin solder in Apple-designed printed circuit boards.
 
-A crowdsourced tracker needs nearby devices to help find lost property, but it must not become an easy surveillance system.
+One more distinction matters for luggage workflows: Share Item Location did not originate with AirTag 2. Apple announced the Find My sharing feature on **11 November 2024**. In its January 2026 announcement, Apple said more than 50 airlines had partnered to accept Share Item Location links.
 
-Apple documents protections such as frequently changing identifiers, encrypted location reporting, and unwanted-tracker alerts across compatible Apple and Android devices ([Apple Support](https://support.apple.com/HT212227)).
+## 5. Privacy is part of the architecture
 
-The broader engineering lesson is that safety needs layers: reduce identifier correlation, constrain access to location, detect suspicious co-travel, provide audible and OS-level warnings, make disabling straightforward, and test abuse scenarios.
+A crowdsourced tracker has an inherent tension: many nearby devices help find lost property, but the system must not become an easy surveillance network.
 
-No single protection should be described as eliminating every misuse case. AirTags are intended for belongings, not for tracking people or property without consent.
+Apple documents protections such as changing Bluetooth identifiers, end-to-end encrypted reporting, and unwanted-tracker alerts. It also provides cross-platform unwanted-tracking support developed with Google.
 
-## 6. Limitations developers should understand
+A useful nuance about identifier timing: Apple's Platform Security guide, published on 18 February 2021, describes approximately 15-minute public-key rotation for its offline-finding design. That explanation discusses offline-finding devices and a P-224 public-key construction. It should not be casually repackaged as a universal AirTag accessory broadcast schedule. A product-specific claim needs product-specific evidence.
 
-- **Coverage is opportunistic.** A remote area with few participating devices may not produce a recent report.
-- **Last seen is not live.** A map pin needs a timestamp and freshness context.
-- **Radio conditions matter.** Walls, metal, placement, interference, and device compatibility affect finding.
-- **Compatibility varies by feature.** Setup, UWB, and watch-based finding have different hardware and software requirements.
+The broader engineering lesson is that safety needs layers: reduce identifier correlation, constrain access to location, detect suspicious co-travel, provide audible and operating-system warnings, make disabling straightforward, and test misuse scenarios.
 
-## 7. Build the concepts yourself: companion lab
+No single protection should be described as eliminating every misuse case. AirTags are designed for belongings, not for tracking people or property without consent.
 
-I created a small Node.js repository to demonstrate generic cryptographic building blocks. It does not scan Bluetooth, access real device coordinates, or connect to Find My.
+## 6. Build the architecture yourself: Beacon Lab
+
+A conceptual diagram is useful, but developers learn more when they can run the entire flow and inspect its trust boundaries.
+
+I rebuilt the companion repository as **Beacon Lab**, an independent, runnable system that demonstrates an observer-to-owner encrypted reporting path.
 
 Repository: https://github.com/wazimBadSha/airtag-network-architecture-lab
 
-The sample demonstrates:
+It has two ways to create an observation:
 
-1. A synthetic lookup token derived with HMAC-SHA-256 and a configurable time window.
-2. A fresh AES-256-GCM content key for each synthetic location report.
-3. RSA-OAEP key wrapping for an owner public key.
-4. A relay-visible encrypted envelope that does not expose plaintext coordinates.
-5. Owner-side authenticated decryption, plus tests for tampering, wrong keys, malformed input, and invalid coordinates.
+- A synthetic observer CLI, which makes the whole flow testable without Bluetooth hardware.
+- An optional ESP32 beacon and Python BLE gateway, which exercise a custom BLE advertisement format.
 
-Run it with Node.js 20 or newer:
+The implemented path looks like this:
 
-```bash
-npm ci
-npm run demo
-npm test
-npm run lint
-npm run build
-```
+    ESP32 beacon / synthetic observer
+             |
+             v
+    Observer gateway
+       | fetch owner's public key
+       | encrypt the observation
+       v
+    Flask API
+       |
+       v
+    SQLite stores encrypted reports
+       |
+       v
+    Owner browser decrypts locally
+       |
+       v
+    Map + location history
 
-The 15-minute token window, HMAC construction, AES-GCM, and RSA-OAEP are educational choices. They are not claims about Apple's identifier cadence or deployed cryptographic protocol.
+### Owner enrollment
 
-## 8. Engineering lessons beyond item tracking
+The owner dashboard generates an RSA-3072 key pair in the browser using Web Crypto. It sends the public key to the API and downloads the private key as a local JSON key file.
+
+The API never receives the private key. If the owner loses the key file, the API cannot recover it.
+
+### Observer and report encryption
+
+For each observation, the gateway:
+
+1. Fetches the registered owner's public key.
+2. Creates a synthetic or configured observer-location payload.
+3. Generates a fresh AES-256-GCM content key and nonce.
+4. Encrypts the payload.
+5. Wraps the content key with RSA-OAEP using SHA-256.
+6. Sends the encrypted envelope and limited metadata to the API.
+
+The API validates the envelope structure and stores it in SQLite. It does not decrypt the coordinates.
+
+The owner browser retrieves the envelope, unwraps the content key using the imported private key, decrypts the payload, checks that its device ID and metadata match the report record, and plots the location.
+
+### Optional BLE beacon
+
+The ESP32 sketch advertises an eight-byte HMAC-derived identifier under a custom lab service UUID. Its identifier changes every five minutes. The Python gateway recognises the current or previous identifier using a shared per-device secret in its local configuration.
+
+This is our own protocol. The five-minute slot, HMAC domain string, service UUID, key format, and report encryption are not Apple's implementation.
+
+The BLE gateway in this version uses configured coordinates as a stand-in for a location provider. It does not read GPS. That makes the radio and encryption path testable without pretending that the observer has a real location source.
+
+## 7. Run it locally
+
+The easiest route is Docker Compose for the API and dashboard, followed by the synthetic observer on your development machine.
+
+Create two different random API tokens:
+
+    cp .env.example .env
+    openssl rand -hex 32
+    openssl rand -hex 32
+
+Put the first value in OWNER_API_TOKEN and the second in OBSERVER_API_TOKEN in the .env file. Do not commit that file.
+
+Start the API:
+
+    docker compose up --build -d
+
+Open http://localhost:8000, connect with the owner token, enroll a device, and save the downloaded owner key file.
+
+Install the observer requirements:
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements-dev.txt
+
+Submit a synthetic observation, using the device UUID displayed after enrollment:
+
+    export OBSERVER_API_TOKEN='<observer token from .env>'
+    python -m observer.simulate \
+      --device-id '<device UUID>' \
+      --latitude 12.9716 \
+      --longitude 77.5946 \
+      --accuracy 18
+
+Refresh the dashboard. Import the owner key file when necessary, then load the latest reports. The coordinates should appear on the map and in the report history.
+
+The values above are synthetic coordinates. The example does not access your laptop's GPS or read the location of an actual item.
+
+For the optional ESP32 route, follow the hardware instructions in the repository. The gateway position is configured through environment variables in this release; a GPS receiver integration is a separate extension.
+
+## 8. What this lab does not claim to solve
+
+The repository is intentionally useful without being marketed as production-ready.
+
+It currently uses a single-owner deployment with two shared bearer tokens, SQLite, a locally trusted observer, a custom BLE identifier, and an owner key file downloaded in plaintext PKCS#8 form.
+
+It does not yet provide multi-user account management, per-gateway credentials, secure key storage, revocation, signed observer reports, complete replay protection, rate limiting, automatic retention, GPS provider integration, device attestation, anti-relay protection, or a production TLS deployment.
+
+An observer with the shared credential can submit fabricated coordinates. The API can see device ID, observation time, accuracy, report size, and network metadata even though the coordinates are encrypted. A physically compromised ESP32 can expose its shared BLE secret.
+
+These are documented engineering gaps, not features to quietly assume away.
+
+## 9. Engineering lessons beyond item tracking
 
 **Reuse infrastructure at the edge.** A low-power endpoint can outsource connectivity to nearby devices, but availability becomes opportunistic.
 
-**Separate detection from transport.** The tag emits a local signal; observer devices contribute location context; a network transports reports. Each boundary has a different trust model.
+**Separate observation from transport.** The beacon emits a local signal, the observer contributes location context, and the service transports encrypted reports. Each boundary has a different trust model.
 
 **Keep services blind when they do not need plaintext.** Routing encrypted data can reduce unnecessary access to sensitive information.
 
 **Make freshness explicit.** Distributed systems must represent stale, missing, and delayed observations honestly.
 
-**Design against misuse.** A feature built to find lost items can be repurposed. Abuse prevention belongs in the architecture from the beginning.
+**Treat abuse prevention as a system requirement.** A feature designed to find lost property can be misused. Privacy and safety need to exist in the architecture from the start.
+
+**Make the implementation match the explanation.** Diagrams are useful, but a runnable report flow, persistent storage, observable API boundaries, tests, and explicit limitations make the engineering lesson verifiable.
 
 ## Conclusion
 
-An AirTag is a small radio endpoint backed by a large, privacy-aware distributed network. Bluetooth enables discovery; nearby devices contribute location context and connectivity; encrypted reports cross the network; UWB helps with nearby precision; and NFC supports a Lost Mode interaction.
+AirTag is a small radio endpoint backed by a large, privacy-aware distributed network. Bluetooth enables discovery; nearby devices contribute location context and connectivity; encrypted reports cross the network; UWB helps with nearby precision; and NFC supports a Lost Mode interaction.
 
 The interesting engineering is in the composition of low-power hardware, opportunistic network coverage, cryptography, user experience, and safety controls.
 
-The broader lesson: a network can be smarter than its endpoint—but only when privacy, failure states, and abuse resistance are designed in from the beginning.
+Beacon Lab is not Apple's system. It is a practical way to explore some of the architectural ideas behind distributed location reporting without claiming access to Apple's private protocol.
 
-## Further reading
+The broader lesson is simple: a network can be smarter than its endpoint—but only when privacy, failure states, and abuse resistance are designed into the system.
 
-- [Apple AirTag](https://www.apple.com/airtag/)
-- [Apple Platform Security: Find My security](https://support.apple.com/guide/security/find-my-security-sec6cbc80fd0/web)
-- [Apple Find My network accessory program](https://developer.apple.com/find-my/)
-- [AirTag technical specifications](https://support.apple.com/en-us/111847)
-- [Apple unwanted tracking alerts](https://support.apple.com/HT212227)
+## Sources and further reading
+
+1. Apple — AirTag (2nd generation) announcement, 26 January 2026: https://www.apple.com/in/newsroom/2026/01/apple-introduces-new-airtag-with-expanded-range-and-improved-findability/
+2. Apple Support — AirTag (2nd generation) technical specifications: https://support.apple.com/en-in/126203
+3. Apple Support — original AirTag technical specifications: https://support.apple.com/en-us/111847
+4. Apple Platform Security — Find My security: https://support.apple.com/guide/security/find-my-security-sec6cbc80fd0/web
+5. Apple Support — Precision Finding on Apple Watch: https://support.apple.com/en-in/120373
+6. Apple — Share Item Location, 11 November 2024: https://www.apple.com/newsroom/2024/11/apples-find-my-enables-sharing-location-of-lost-items-with-third-parties/
+7. OpenHaystack research project: https://github.com/seemoo-lab/OpenHaystack
+8. FindMy.py community project: https://github.com/malmeloo/FindMy.py
+9. fonek independent prototype: https://github.com/lodjim/fonek
