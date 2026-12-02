@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    name: API, crypto and browser checks
+    name: API, crypto, browser and container checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,3 +36,38 @@ jobs:
           node-version: "22"
       - name: Validate dashboard JavaScript
         run: node --check web/app.js
+      - name: Build runtime image
+        run: docker build --tag beacon-lab:ci .
+      - name: Smoke-test container and writable data volume
+        shell: bash
+        run: |
+          set -euo pipefail
+          owner_token="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          observer_token="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          docker volume create beacon-lab-ci >/dev/null
+          cleanup() {
+            docker rm -f beacon-lab-ci >/dev/null 2>&1 || true
+            docker volume rm beacon-lab-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run --detach --name beacon-lab-ci \
+            --publish 127.0.0.1:8000:8000 \
+            --env OWNER_API_TOKEN="$owner_token" \
+            --env OBSERVER_API_TOKEN="$observer_token" \
+            --env DATABASE_PATH=/data/beacon-lab.sqlite3 \
+            --volume beacon-lab-ci:/data \
+            beacon-lab:ci
+          healthy=0
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/healthz >/dev/null; then
+              healthy=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$healthy" -ne 1 ]; then
+            docker logs beacon-lab-ci
+            exit 1
+          fi
+          docker exec beacon-lab-ci sh -c 'test -w /data'
+          curl --fail --silent http://127.0.0.1:8000/ >/dev/null
