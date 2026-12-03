@@ -139,7 +139,6 @@ Do not expose the API directly to the public internet. Use a TLS-terminating rev
 - hardware/esp32/ — lab beacon sketch and hardware instructions.
 - tests/ — API, crypto-envelope, auth, persistence, and validation tests.
 - docs/ — architecture, protocol, security, API, verification, and source notes.
-- article/medium-draft.md — updated Medium article draft.
 
 ## References
 
