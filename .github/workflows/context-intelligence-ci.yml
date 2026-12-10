@@ -23,4 +23,6 @@ jobs:
           grep -q 'CREATE EXTENSION IF NOT EXISTS vector' db/migrations/001_initial_schema.sql
           test -s db/init/00-create-app-user.sh
       - name: Validate Compose
-        run: docker compose config --quiet
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
