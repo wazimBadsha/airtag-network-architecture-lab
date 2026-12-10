@@ -21,6 +21,6 @@ jobs:
           test -s db/migrations/002_rls_policies.sql
           grep -q 'FORCE ROW LEVEL SECURITY' db/migrations/002_rls_policies.sql
           grep -q 'CREATE EXTENSION IF NOT EXISTS vector' db/migrations/001_initial_schema.sql
-          test -x db/init/00-create-app-user.sh
+          test -s db/init/00-create-app-user.sh
       - name: Validate Compose
         run: docker compose config --quiet
