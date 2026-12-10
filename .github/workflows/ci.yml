@@ -71,3 +71,23 @@ jobs:
           fi
           docker exec beacon-lab-ci sh -c 'test -w /data'
           curl --fail --silent http://127.0.0.1:8000/ >/dev/null
+
+  context-intelligence-bootstrap:
+    name: Context Intelligence Phase 0 bootstrap
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: context-intelligence-platform
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate migration and RLS bootstrap
+        run: |
+          test -s db/migrations/001_initial_schema.sql
+          test -s db/migrations/002_rls_policies.sql
+          grep -q 'FORCE ROW LEVEL SECURITY' db/migrations/002_rls_policies.sql
+          grep -q 'CREATE EXTENSION IF NOT EXISTS vector' db/migrations/001_initial_schema.sql
+          test -s db/init/00-create-app-user.sh
+      - name: Validate Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
