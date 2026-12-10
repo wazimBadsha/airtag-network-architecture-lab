@@ -1,0 +1,26 @@
+name: Context Intelligence CI
+on:
+  pull_request:
+    paths:
+      - 'context-intelligence-platform/**'
+  push:
+    branches: [feat/context-intelligence-platform-mvp]
+    paths:
+      - 'context-intelligence-platform/**'
+jobs:
+  phase0-static:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: context-intelligence-platform
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate migration and RLS bootstrap
+        run: |
+          test -s db/migrations/001_initial_schema.sql
+          test -s db/migrations/002_rls_policies.sql
+          grep -q 'FORCE ROW LEVEL SECURITY' db/migrations/002_rls_policies.sql
+          grep -q 'CREATE EXTENSION IF NOT EXISTS vector' db/migrations/001_initial_schema.sql
+          test -x db/init/00-create-app-user.sh
+      - name: Validate Compose
+        run: docker compose config --quiet
